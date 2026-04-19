@@ -1,0 +1,1 @@
+# IBKR Tax Report Israel\nFull project ready for GitHub
