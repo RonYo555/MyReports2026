@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IBKR Tax Report Israel - Frontend</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: Arial, sans-serif; }
+    .card { background:#fff; border:1px solid #e5e7eb; border-radius:18px; box-shadow:0 10px 24px rgba(0,0,0,.06); }
+    .dropzone.dragover { border-color:#0f766e; background:#f0fdfa; }
+    .muted { color:#6b7280; }
+    .kpi { min-height: 110px; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div id="app" class="max-w-7xl mx-auto p-4 md:p-8"></div>
+
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+  <script>
+    const { useState, useMemo } = React;
+
+    function App() {
+      const [file, setFile] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [result, setResult] = useState(null);
+      const [error, setError] = useState('');
+      const [tab, setTab] = useState('summary');
+
+      const sampleUrl = 'http://127.0.0.1:8000/api/report/parse';
+
+      const onFile = (f) => { setFile(f); setError(''); };
+
+      const processFile = async () => {
+        if (!file) return setError('יש לבחור קובץ CSV קודם.');
+        setLoading(true); setError('');
+        try {
+          const fd = new FormData();
+          fd.append('file', file);
+          const res = await fetch(sampleUrl, { method: 'POST', body: fd });
+          if (!res.ok) throw new Error('השרת החזיר שגיאה');
+          const data = await res.json();
+          setResult(data);
+          setTab('summary');
+        } catch (e) {
+          setError('לא הצלחתי להתחבר לשרת. ודא ש־FastAPI רץ על localhost:8000.');
+        } finally { setLoading(false); }
+      };
+
+      const summary = result?.summary || {};
+      const validation = result?.validation || {};
+
+      return React.createElement('div', {}, [
+        React.createElement('header', { key: 'h', className: 'mb-8' }, [
+          React.createElement('h1', { key: 't', className: 'text-4xl font-bold mb-2' }, 'IBKR Tax Report Israel'),
+          React.createElement('p', { key: 'p', className: 'muted text-lg' }, 'ממשק להעלאת CSV, חישוב מס והפקת תוצרים לרו״ח')
+        ]),
+        React.createElement('div', { key: 'g', className: 'grid lg:grid-cols-2 gap-6 mb-6' }, [
+          React.createElement('section', { key: 'u', className: 'card p-6' }, [
+            React.createElement('h2', { key: 'h2', className: 'text-2xl font-semibold mb-4' }, 'העלאת קובץ'),
+            React.createElement('label', {
+              key: 'dz',
+              className: 'dropzone block border-2 border-dashed border-slate-300 rounded-2xl p-8 text-center cursor-pointer',
+              onDragOver: e => { e.preventDefault(); e.currentTarget.classList.add('dragover'); },
+              onDragLeave: e => e.currentTarget.classList.remove('dragover'),
+              onDrop: e => { e.preventDefault(); e.currentTarget.classList.remove('dragover'); const f = e.dataTransfer.files[0]; if (f) onFile(f); }
+            }, [
+              React.createElement('input', {
+                key: 'input', type: 'file', accept: '.csv', className: 'hidden',
+                onChange: e => onFile(e.target.files[0])
+              }),
+              React.createElement('div', { key: 'title', className: 'text-lg font-medium mb-2' }, 'גרור לכאן את דוח ה־CSV או לחץ לבחירה'),
+              React.createElement('div', { key: 'sub', className: 'muted text-sm' }, 'המשתמש מעלה רק את דוח IBKR — השערים נטענים פנימית')
+            ]),
+            React.createElement('div', { key: 'meta', className: 'mt-4 text-sm muted' }, file ? `נבחר: ${file.name}` : 'לא נבחר קובץ עדיין'),
+            error ? React.createElement('div', { key: 'err', className: 'mt-4 text-red-600 text-sm' }, error) : null,
+            React.createElement('button', { key: 'btn', onClick: processFile, disabled: loading, className: 'mt-4 w-full bg-teal-700 hover:bg-teal-800 text-white font-semibold py-3 rounded-xl disabled:opacity-60' }, loading ? 'מעבד...' : 'הפק דוח')
+          ]),
+          React.createElement('section', { key: 'exp', className: 'card p-6' }, [
+            React.createElement('h2', { key: 'h2', className: 'text-2xl font-semibold mb-4' }, 'תוצרים צפויים'),
+            React.createElement('div', { key: 'grid', className: 'grid grid-cols-2 gap-4' }, [
+              React.createElement('div', { key: 'a', className: 'kpi rounded-xl bg-teal-50 p-4' }, [React.createElement('div', { className: 'text-sm muted' }, 'רווחים ממומשים'), React.createElement('div', { className: 'text-2xl font-bold' }, summary.realized_profit_ils ?? '—')]),
+              React.createElement('div', { key: 'b', className: 'kpi rounded-xl bg-rose-50 p-4' }, [React.createElement('div', { className: 'text-sm muted' }, 'הפסדים ממומשים'), React.createElement('div', { className: 'text-2xl font-bold' }, summary.realized_loss_ils ?? '—')]),
+              React.createElement('div', { key: 'c', className: 'kpi rounded-xl bg-amber-50 p-4' }, [React.createElement('div', { className: 'text-sm muted' }, 'עמלות'), React.createElement('div', { className: 'text-2xl font-bold' }, summary.fees_paid_ils ?? '—')]),
+              React.createElement('div', { key: 'd', className: 'kpi rounded-xl bg-blue-50 p-4' }, [React.createElement('div', { className: 'text-sm muted' }, 'מגן מס'), React.createElement('div', { className: 'text-2xl font-bold' }, summary.tax_shield_ils ?? '—')])
+            ])
+          ])
+        ]),
+        result ? React.createElement('section', { key: 'r', className: 'card p-6 mb-6' }, [
+          React.createElement('div', { key: 'tabs', className: 'flex flex-wrap gap-2 mb-4' }, [
+            ['summary','validation'].map(k => React.createElement('button', { key: k, onClick: () => setTab(k), className: `px-4 py-2 rounded-lg border ${tab===k ? 'bg-slate-900 text-white' : 'bg-white'}` }, k === 'summary' ? 'סיכום' : 'ולידציה'))
+          ]),
+          tab === 'summary' ? React.createElement('div', { key: 'sum', className: 'overflow-auto' }, React.createElement('table', { className: 'w-full text-sm' }, React.createElement('tbody', {}, Object.entries(summary).map(([k,v]) => React.createElement('tr', { key: k, className: 'border-b' }, [React.createElement('td', { className: 'py-2 font-medium' }, k), React.createElement('td', { className: 'py-2' }, String(v))]))))) : null,
+          tab === 'validation' ? React.createElement('div', { key: 'val', className: 'grid md:grid-cols-2 gap-4 text-sm' }, Object.entries(validation).map(([k,v]) => React.createElement('div', { key: k, className: 'rounded-xl bg-slate-100 p-4' }, [React.createElement('div', { className: 'muted' }, k), React.createElement('div', { className: 'font-semibold' }, String(v))]))) : null
+        ]) : null,
+        React.createElement('section', { key: 'foot', className: 'card p-6' }, [
+          React.createElement('h2', { key: 'h2', className: 'text-2xl font-semibold mb-3' }, 'איך מריצים'),
+          React.createElement('ol', { key: 'ol', className: 'list-decimal pr-6 space-y-2 text-slate-700' }, [
+            React.createElement('li', { key: '1' }, 'הרץ את ה־backend ב־http://127.0.0.1:8000'),
+            React.createElement('li', { key: '2' }, 'פתח את קובץ ה־HTML הזה בדפדפן'),
+            React.createElement('li', { key: '3' }, 'העלה את קובץ ה־CSV ולחץ הפק דוח')
+          ])
+        ])
+      ]);
+    }
+
+    ReactDOM.createRoot(document.getElementById('app')).render(React.createElement(App));
+  </script>
+</body>
+</html>
